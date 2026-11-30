@@ -1,0 +1,3 @@
+Huffman coding is a greedy lossless data compression algorithm!
+Frequent characters receive shorter prefix-free binary codes, while rare characters receive longer codes.
+Try testing: ABRACADABRA, MISSISSIPPI RIVER, or repeated characters like AAAAABBBBBCCCCDDDEEF!

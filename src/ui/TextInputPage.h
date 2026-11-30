@@ -1,0 +1,168 @@
+#ifndef MINI_HUFFMAN_UI_TEXTINPUTPAGE_H
+#define MINI_HUFFMAN_UI_TEXTINPUTPAGE_H
+
+#include "HuffmanSession.h"
+
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QWidget>
+
+namespace minihuff::ui {
+
+class TextInputPage : public QWidget {
+    Q_OBJECT
+public:
+    explicit TextInputPage(HuffmanSession* session, QWidget* parent = nullptr)
+        : QWidget(parent), session_(session) {
+        auto* root = new QVBoxLayout(this);
+        root->setContentsMargins(24, 20, 24, 24);
+        root->setSpacing(16);
+
+        auto* card = makeCard(this);
+        auto* lay = new QVBoxLayout(card);
+        lay->setContentsMargins(20, 18, 20, 18);
+        lay->setSpacing(12);
+
+        auto* headerRow = new QHBoxLayout();
+        auto* title = new QLabel("Input Text (UTF-8 / ASCII Byte-Oriented Engine)", card);
+        title->setObjectName("SectionTitle");
+        counterLabel_ = new QLabel("0 characters | 0 UTF-8 bytes | 0 bits", card);
+        counterLabel_->setStyleSheet("color: #14B8A6; font-weight: 600; font-size: 12px;");
+        headerRow->addWidget(title);
+        headerRow->addStretch();
+        headerRow->addWidget(counterLabel_);
+        lay->addLayout(headerRow);
+
+        auto* infoNote = new QLabel(
+            "Note: The C11 Huffman engine processes UTF-8 input at the byte level (0–255). "
+            "ASCII characters map 1:1 to bytes; multi-byte UTF-8 characters are explicitly labeled as raw UTF-8 octets.",
+            card);
+        infoNote->setObjectName("MutedText");
+        infoNote->setWordWrap(true);
+        lay->addWidget(infoNote);
+
+        editor_ = new QPlainTextEdit(card);
+        editor_->setPlaceholderText("Type or paste text here to compress using Huffman Coding...");
+        editor_->setFont(QFont("Consolas", 11));
+        editor_->setMinimumHeight(260);
+        lay->addWidget(editor_, 1);
+
+        validationLabel_ = new QLabel("", card);
+        validationLabel_->setWordWrap(true);
+        validationLabel_->setVisible(false);
+        lay->addWidget(validationLabel_);
+
+        auto* btnRow = new QHBoxLayout();
+        auto* sampleBtn = new QPushButton("Load Sample Text", card);
+        sampleBtn->setObjectName("SecondaryButton");
+        auto* clearBtn = new QPushButton("Clear", card);
+        clearBtn->setObjectName("SecondaryButton");
+        compressBtn_ = new QPushButton("Compress Text", card);
+        compressBtn_->setObjectName("PrimaryButton");
+
+        btnRow->addWidget(sampleBtn);
+        btnRow->addWidget(clearBtn);
+        btnRow->addStretch();
+        btnRow->addWidget(compressBtn_);
+        lay->addLayout(btnRow);
+
+        root->addWidget(card, 1);
+
+        connect(editor_, &QPlainTextEdit::textChanged, this, &TextInputPage::updateCounter);
+
+        connect(sampleBtn, &QPushButton::clicked, this, [this]() {
+            static const QStringList samples = {
+                "Huffman coding is a greedy lossless data compression algorithm! "
+                "Frequent characters receive shorter prefix-free binary codes, while rare characters receive longer codes.",
+                "ABRACADABRA! MISSISSIPPI RIVER!",
+                "AAAAABBBBBCCCCDDDEEF",
+                "Mini Huffman Compressor: Pure C11 engine + Qt 6 visualization.\nLine 2 with tabs\tand punctuation?!"
+            };
+            editor_->setPlainText(samples[sampleIndex_ % samples.size()]);
+            sampleIndex_++;
+        });
+
+        connect(clearBtn, &QPushButton::clicked, this, [this]() {
+            editor_->clear();
+            validationLabel_->setVisible(false);
+        });
+
+        connect(compressBtn_, &QPushButton::clicked, this, &TextInputPage::onCompressClicked);
+
+        updateCounter();
+    }
+
+    void setTextAndCompress(const QString& text) {
+        editor_->setPlainText(text);
+        onCompressClicked();
+    }
+
+signals:
+    void compressionSucceeded();
+
+private slots:
+    void updateCounter() {
+        const QString text = editor_->toPlainText();
+        const int chars = text.size();
+        const int bytes = text.toUtf8().size();
+        counterLabel_->setText(
+            QString("%1 characters | %2 bytes | %3 bits").arg(chars).arg(bytes).arg(bytes * 8));
+    }
+
+    void onCompressClicked() {
+        const QString text = editor_->toPlainText();
+        if (text.isEmpty()) {
+            const auto ans = QMessageBox::question(
+                this,
+                "Empty Input Detected",
+                "The text editor is empty (0 bytes).\n\n"
+                "Do you want to test compressing an empty input (0 bits), or cancel to enter text?",
+                QMessageBox::Yes | QMessageBox::Cancel,
+                QMessageBox::Cancel);
+            if (ans != QMessageBox::Yes) {
+                validationLabel_->setText("Please enter text or click 'Load Sample Text' before compressing.");
+                validationLabel_->setStyleSheet("color: #F59E0B; font-weight: 500;");
+                validationLabel_->setVisible(true);
+                return;
+            }
+        }
+
+        QString err;
+        if (!session_->compressUtf8Text(text, err)) {
+            validationLabel_->setText("Compression error: " + err);
+            validationLabel_->setStyleSheet("color: #F87171; font-weight: 600;");
+            validationLabel_->setVisible(true);
+            QMessageBox::critical(this, "Compression Failed", err);
+            return;
+        }
+
+        const auto& c = session_->compression();
+        validationLabel_->setText(
+            QString("Compressed %1 bytes (%2 bits) into %3 payload bits (%4 unique symbols). "
+                    "Round-trip decoding verified!")
+                .arg(c.input_byte_count)
+                .arg(c.original_size_bits)
+                .arg(c.encoded_payload_bits)
+                .arg(c.unique_symbol_count));
+        validationLabel_->setStyleSheet("color: #14B8A6; font-weight: 600;");
+        validationLabel_->setVisible(true);
+
+        emit compressionSucceeded();
+    }
+
+private:
+    HuffmanSession* session_ = nullptr;
+    QPlainTextEdit* editor_ = nullptr;
+    QLabel* counterLabel_ = nullptr;
+    QLabel* validationLabel_ = nullptr;
+    QPushButton* compressBtn_ = nullptr;
+    int sampleIndex_ = 0;
+};
+
+}  // namespace minihuff::ui
+
+#endif  // MINI_HUFFMAN_UI_TEXTINPUTPAGE_H
