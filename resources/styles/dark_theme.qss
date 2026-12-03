@@ -7,14 +7,19 @@ QMainWindow, QWidget#CentralRoot {
     font-size: 13px;
 }
 
+QWidget#TopAccentBar {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                stop:0 #6366F1, stop:0.5 #8B5CF6, stop:1 #14B8A6);
+}
+
 QWidget#Sidebar {
-    background-color: #0F1422;
-    border-right: 1px solid #222D45;
+    background-color: #0F1525;
+    border-right: 1px solid #23304C;
 }
 
 QLabel#BrandTitle {
     color: #F8FAFC;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 700;
     letter-spacing: 0.3px;
 }
@@ -28,33 +33,36 @@ QLabel#BrandSubtitle {
 QPushButton#NavButton {
     background-color: transparent;
     color: #94A3B8;
-    border: none;
+    border: 1px solid transparent;
+    border-left: 3px solid transparent;
     border-radius: 8px;
-    padding: 10px 14px;
+    padding: 9px 12px;
     text-align: left;
     font-size: 13px;
     font-weight: 500;
 }
 
 QPushButton#NavButton:hover {
-    background-color: #151C2C;
+    background-color: #151E34;
     color: #F8FAFC;
 }
 
 QPushButton#NavButton[active="true"] {
-    background-color: #8B5CF6;
-    color: #FFFFFF;
+    background-color: #1B233A;
+    color: #F8FAFC;
+    border: 1px solid #2D3A5E;
+    border-left: 3px solid #8B5CF6;
     font-weight: 600;
 }
 
 QWidget#TopHeader {
-    background-color: #0B0F19;
-    border-bottom: 1px solid #222D45;
+    background-color: #0D1220;
+    border-bottom: 1px solid #23304C;
 }
 
 QLabel#PageTitle {
     color: #F8FAFC;
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 700;
 }
 
@@ -64,25 +72,25 @@ QLabel#PageDesc {
 }
 
 QLabel#StatusPill {
-    background-color: #151C2C;
-    color: #14B8A6;
-    border: 1px solid #222D45;
-    border-radius: 12px;
-    padding: 5px 12px;
+    background-color: #11242B;
+    color: #2DD4BF;
+    border: 1px solid #14B8A6;
+    border-radius: 13px;
+    padding: 5px 13px;
     font-size: 11px;
     font-weight: 600;
 }
 
 QFrame#Card {
-    background-color: #151C2C;
-    border: 1px solid #222D45;
+    background-color: #141C2F;
+    border: 1px solid #23304C;
     border-radius: 12px;
 }
 
 QFrame#InnerCard {
-    background-color: #0F1422;
-    border: 1px solid #222D45;
-    border-radius: 10px;
+    background-color: #0E1424;
+    border: 1px solid #23304C;
+    border-radius: 9px;
 }
 
 QLabel#SectionTitle {

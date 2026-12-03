@@ -8,13 +8,69 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <algorithm>
 
 namespace minihuff::ui {
+
+class CompressionGaugeWidget : public QWidget {
+    Q_OBJECT
+public:
+    explicit CompressionGaugeWidget(QWidget* parent = nullptr) : QWidget(parent) {
+        setFixedSize(196, 176);
+    }
+
+    void setSavings(double pctSaved, bool active) {
+        pctSaved_ = pctSaved;
+        active_ = active;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const int ringSize = 112;
+        const int x = (width() - ringSize) / 2;
+        const int y = 14;
+        const QRectF arcRect(x, y, ringSize, ringSize);
+
+        QPen trackPen(QColor("#23304C"), 10, Qt::SolidLine, Qt::RoundCap);
+        p.setPen(trackPen);
+        p.drawArc(arcRect, 0, 360 * 16);
+
+        if (active_) {
+            const double clamped = std::max(0.0, std::min(100.0, pctSaved_));
+            const int spanAngle = static_cast<int>(-(clamped / 100.0) * 360.0 * 16.0);
+            const QColor arcColor = pctSaved_ >= 0.0 ? QColor("#14B8A6") : QColor("#F59E0B");
+            QPen fillPen(arcColor, 10, Qt::SolidLine, Qt::RoundCap);
+            p.setPen(fillPen);
+            p.drawArc(arcRect, 90 * 16, spanAngle);
+        }
+
+        p.setPen(QColor("#F8FAFC"));
+        QFont valFont("Consolas", 17, QFont::Bold);
+        p.setFont(valFont);
+        const QString pctText = active_ ? QString("%1%").arg(pctSaved_, 0, 'f', 1) : "—";
+        p.drawText(arcRect, Qt::AlignCenter, pctText);
+
+        p.setPen(QColor("#94A3B8"));
+        p.setFont(QFont("Segoe UI", 9, QFont::DemiBold));
+        p.drawText(QRectF(0, y + ringSize + 14, width(), 24),
+                   Qt::AlignHCenter | Qt::AlignTop,
+                   "Space Saved (Payload)");
+    }
+
+private:
+    double pctSaved_ = 0.0;
+    bool active_ = false;
+};
 
 class ComparisonPage : public QWidget {
     Q_OBJECT
@@ -39,7 +95,18 @@ public:
         verLay->addWidget(copyReportBtn_);
         root->addWidget(verCard);
 
-        // Statistics Grid
+        // Middle Row: Circular Compression Gauge + Statistics Grid
+        auto* midRow = new QHBoxLayout();
+        midRow->setSpacing(14);
+
+        auto* gaugeCard = makeCard(this);
+        auto* gaugeLay = new QVBoxLayout(gaugeCard);
+        gaugeLay->setContentsMargins(14, 14, 14, 14);
+        gaugeLay->setAlignment(Qt::AlignCenter);
+        gauge_ = new CompressionGaugeWidget(gaugeCard);
+        gaugeLay->addWidget(gauge_);
+        midRow->addWidget(gaugeCard);
+
         auto* statsCard = makeCard(this);
         auto* grid = new QGridLayout(statsCard);
         grid->setContentsMargins(18, 16, 18, 16);
@@ -71,7 +138,8 @@ public:
         overheadNoteVal_->setStyleSheet("font-size: 12px; color: #94A3B8;");
         overheadNoteVal_->setWordWrap(true);
 
-        root->addWidget(statsCard);
+        midRow->addWidget(statsCard, 1);
+        root->addLayout(midRow);
 
         // Side-by-Side Text Comparison
         auto* textCard = makeCard(this);
@@ -113,6 +181,7 @@ public slots:
             verStatusLbl_->setText("Verification Status: Waiting for compression");
             verStatusLbl_->setStyleSheet("font-size: 15px; font-weight: 700; color: #94A3B8;");
             copyReportBtn_->setEnabled(false);
+            if (gauge_) gauge_->setSavings(0.0, false);
             origTextEdit_->clear();
             decTextEdit_->clear();
             return;
@@ -142,6 +211,7 @@ public slots:
         if (comp.original_size_bits == 0 || comp.encoded_payload_bits == 0) {
             ratioVal_->setText("N/A");
             savedVal_->setText("N/A");
+            if (gauge_) gauge_->setSavings(0.0, false);
         } else {
             const double pctOfOriginal =
                 (static_cast<double>(comp.encoded_payload_bits) /
@@ -155,6 +225,7 @@ public slots:
                 comp.percentage_saved >= 0.0
                     ? "font-size: 16px; font-weight: 700; color: #14B8A6;"
                     : "font-size: 16px; font-weight: 700; color: #F59E0B;");
+            if (gauge_) gauge_->setSavings(comp.percentage_saved, true);
         }
 
         const size_t totalWithHeader = comp.encoded_payload_bits + comp.estimated_header_bits;
@@ -220,6 +291,7 @@ private slots:
 
 private:
     HuffmanSession* session_ = nullptr;
+    CompressionGaugeWidget* gauge_ = nullptr;
     QLabel* verStatusLbl_ = nullptr;
     QPushButton* copyReportBtn_ = nullptr;
     QLabel* origBitsVal_ = nullptr;

@@ -65,11 +65,17 @@ public:
             auto* l = new QVBoxLayout(c);
             l->setContentsMargins(18, 16, 18, 16);
             l->setSpacing(6);
+
+            auto* accentBar = new QFrame(c);
+            accentBar->setFixedSize(36, 3);
+            accentBar->setStyleSheet(QString("background-color: %1; border-radius: 1px;").arg(accentHex));
+
             auto* lbl = new QLabel(title, c);
             lbl->setObjectName("MetricLabel");
             valOut = new QLabel("0", c);
             valOut->setObjectName("MetricValue");
             valOut->setStyleSheet(QString("font-size: 24px; font-weight: 700; color: %1;").arg(accentHex));
+            l->addWidget(accentBar);
             l->addWidget(lbl);
             l->addWidget(valOut);
             return c;

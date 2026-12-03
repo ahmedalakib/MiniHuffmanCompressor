@@ -12,7 +12,10 @@
 #include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QKeySequence>
+#include <QPixmap>
 #include <QPropertyAnimation>
+#include <QShortcut>
 #include <QStyle>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -30,25 +33,46 @@ MainWindow::MainWindow(QWidget* parent)
     central->setObjectName("CentralRoot");
     setCentralWidget(central);
 
-    auto* mainLayout = new QHBoxLayout(central);
+    auto* outerLayout = new QVBoxLayout(central);
+    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setSpacing(0);
+
+    auto* topAccentBar = new QWidget(central);
+    topAccentBar->setObjectName("TopAccentBar");
+    topAccentBar->setFixedHeight(3);
+    outerLayout->addWidget(topAccentBar);
+
+    auto* mainLayout = new QHBoxLayout();
     mainLayout->setContentsMargins(0, 0, 0, 0);
     mainLayout->setSpacing(0);
+    outerLayout->addLayout(mainLayout, 1);
 
     // Sidebar
     auto* sidebar = new QWidget(central);
     sidebar->setObjectName("Sidebar");
-    sidebar->setFixedWidth(252);
+    sidebar->setFixedWidth(256);
     auto* sideLay = new QVBoxLayout(sidebar);
-    sideLay->setContentsMargins(16, 22, 16, 20);
+    sideLay->setContentsMargins(16, 20, 16, 20);
     sideLay->setSpacing(6);
 
+    auto* brandRow = new QHBoxLayout();
+    brandRow->setSpacing(10);
+    auto* brandIcon = new QLabel(sidebar);
+    brandIcon->setFixedSize(34, 34);
+    brandIcon->setPixmap(
+        QPixmap(":/icons/app_icon.png").scaled(34, 34, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    auto* brandTextCol = new QVBoxLayout();
+    brandTextCol->setSpacing(1);
     auto* brandTitle = new QLabel("Mini Huffman", sidebar);
     brandTitle->setObjectName("BrandTitle");
-    auto* brandSub = new QLabel("C11 Engine • Qt 6 UI", sidebar);
+    auto* brandSub = new QLabel("C11 Engine • Qt 6 Studio", sidebar);
     brandSub->setObjectName("BrandSubtitle");
-    sideLay->addWidget(brandTitle);
-    sideLay->addWidget(brandSub);
-    sideLay->addSpacing(18);
+    brandTextCol->addWidget(brandTitle);
+    brandTextCol->addWidget(brandSub);
+    brandRow->addWidget(brandIcon);
+    brandRow->addLayout(brandTextCol, 1);
+    sideLay->addLayout(brandRow);
+    sideLay->addSpacing(16);
 
     // Pages
     dashboardPage_ = new DashboardPage(session_, this);
@@ -137,6 +161,12 @@ MainWindow::MainWindow(QWidget* parent)
         switchPage(2);  // Advance to Frequency Analysis after compression
     });
     connect(codeTablePage_, &CodeTablePage::navigateToTree, this, [this]() { switchPage(3); });
+
+    // Keyboard shortcuts Ctrl+1 .. Ctrl+8 for page navigation
+    for (int i = 0; i < navItems_.size() && i < 8; ++i) {
+        auto* sc = new QShortcut(QKeySequence(QString("Ctrl+%1").arg(i + 1)), this);
+        connect(sc, &QShortcut::activated, this, [this, i]() { switchPage(i); });
+    }
 
     switchPage(0);
 }
