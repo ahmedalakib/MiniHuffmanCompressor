@@ -1,6 +1,8 @@
 #include "../src/ui/MainWindow.h"
+#include "../src/ui/TextInputPage.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDir>
 #include <QFile>
 #include <QGraphicsView>
@@ -156,6 +158,52 @@ private slots:
                                 pageNames[i].toLower().replace(' ', '_') + ".png");
             }
         }
+    }
+
+    void testLoadTextFileAndReport() {
+        minihuff::ui::MainWindow win;
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+
+        auto* stack = win.findChild<QStackedWidget*>();
+        QVERIFY(stack != nullptr);
+
+        QPushButton* openInputBtn = findButtonByText(&win, "Open Text Input");
+        QVERIFY(openInputBtn != nullptr);
+        QTest::mouseClick(openInputBtn, Qt::LeftButton);
+        QCOMPARE(stack->currentIndex(), 1);
+
+        auto* textPage = qobject_cast<minihuff::ui::TextInputPage*>(stack->widget(1));
+        QVERIFY(textPage != nullptr);
+        QString err;
+        QVERIFY2(textPage->loadTextFile("D:/HuffmanZip/samples/sample_input.txt", &err),
+                 qPrintable(err));
+
+        QPushButton* compressBtn = findButtonByText(textPage, "Compress Text");
+        QVERIFY(compressBtn != nullptr);
+        QTest::mouseClick(compressBtn, Qt::LeftButton);
+
+        QPushButton* compNav = findButtonByText(&win, "Results Comparison");
+        QVERIFY(compNav != nullptr);
+        QTest::mouseClick(compNav, Qt::LeftButton);
+        QCOMPARE(stack->currentIndex(), 7);
+
+        bool foundPctRatio = false;
+        for (QLabel* lbl : stack->widget(7)->findChildren<QLabel*>()) {
+            if (lbl->text().contains("% of orig")) {
+                foundPctRatio = true;
+                break;
+            }
+        }
+        QVERIFY(foundPctRatio);
+
+        QPushButton* copyBtn = findButtonByText(stack->widget(7), "Copy Full Report");
+        QVERIFY(copyBtn != nullptr && copyBtn->isEnabled());
+        QTest::mouseClick(copyBtn, Qt::LeftButton);
+        const QString clip = QApplication::clipboard()->text();
+        QVERIFY(clip.contains("Original Data Size:"));
+        QVERIFY(clip.contains("Compressed Data Size:"));
+        QVERIFY(clip.contains("Compression Ratio:"));
     }
 };
 

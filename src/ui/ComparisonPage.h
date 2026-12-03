@@ -3,10 +3,14 @@
 
 #include "HuffmanSession.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -27,8 +31,12 @@ public:
         verLay->setContentsMargins(18, 14, 18, 14);
         verStatusLbl_ = new QLabel("Verification Status: Waiting for compression", verCard);
         verStatusLbl_->setStyleSheet("font-size: 15px; font-weight: 700; color: #94A3B8;");
+        copyReportBtn_ = new QPushButton("Copy Full Report", verCard);
+        copyReportBtn_->setObjectName("SecondaryButton");
+        copyReportBtn_->setEnabled(false);
         verLay->addWidget(verStatusLbl_);
         verLay->addStretch();
+        verLay->addWidget(copyReportBtn_);
         root->addWidget(verCard);
 
         // Statistics Grid
@@ -51,12 +59,12 @@ public:
             grid->addWidget(inner, r, c);
         };
 
-        addBox(0, 0, "Original Size (bits)", origBitsVal_);
-        addBox(0, 1, "Encoded Payload Size (bits)", payloadBitsVal_);
+        addBox(0, 0, "Original Data Size (bits)", origBitsVal_);
+        addBox(0, 1, "Compressed Data Size (bits)", payloadBitsVal_);
         addBox(0, 2, "Unique Symbols", uniqueVal_);
         addBox(1, 0, "Average Code Length", avgLenVal_);
-        addBox(1, 1, "Compression Ratio (Payload)", ratioVal_);
-        addBox(1, 2, "Percentage Saved (Payload)", savedVal_);
+        addBox(1, 1, "Compression Ratio (%)", ratioVal_);
+        addBox(1, 2, "Space Saved (%)", savedVal_);
         addBox(2, 0, "Est. Header Metadata (bits)", headerBitsVal_);
         addBox(2, 1, "Est. Total File Size (bits)", totalFileBitsVal_);
         addBox(2, 2, "File-Level Overhead Note", overheadNoteVal_);
@@ -93,6 +101,7 @@ public:
         textLay->addLayout(rightCol, 1);
         root->addWidget(textCard, 1);
 
+        connect(copyReportBtn_, &QPushButton::clicked, this, &ComparisonPage::copyFullReport);
         connect(session_, &HuffmanSession::sessionUpdated, this, &ComparisonPage::refresh);
         connect(session_, &HuffmanSession::decodingUpdated, this, [this]() { refresh(); });
         refresh();
@@ -103,10 +112,12 @@ public slots:
         if (!session_->hasData()) {
             verStatusLbl_->setText("Verification Status: Waiting for compression");
             verStatusLbl_->setStyleSheet("font-size: 15px; font-weight: 700; color: #94A3B8;");
+            copyReportBtn_->setEnabled(false);
             origTextEdit_->clear();
             decTextEdit_->clear();
             return;
         }
+        copyReportBtn_->setEnabled(true);
 
         const auto& comp = session_->compression();
         const bool match = session_->isVerifiedMatch();
@@ -132,7 +143,13 @@ public slots:
             ratioVal_->setText("N/A");
             savedVal_->setText("N/A");
         } else {
-            ratioVal_->setText(QString::number(comp.compression_ratio, 'f', 2) + " : 1");
+            const double pctOfOriginal =
+                (static_cast<double>(comp.encoded_payload_bits) /
+                 static_cast<double>(comp.original_size_bits)) * 100.0;
+            ratioVal_->setText(
+                QString("%1% of orig (%2 : 1)")
+                    .arg(pctOfOriginal, 0, 'f', 2)
+                    .arg(comp.compression_ratio, 0, 'f', 2));
             savedVal_->setText(QString::number(comp.percentage_saved, 'f', 2) + "%");
             savedVal_->setStyleSheet(
                 comp.percentage_saved >= 0.0
@@ -160,9 +177,51 @@ public slots:
         decTextEdit_->setPlainText(session_->decodedText());
     }
 
+private slots:
+    void copyFullReport() {
+        if (!session_->hasData()) return;
+        const auto& comp = session_->compression();
+        const double pctOfOrig =
+            (comp.original_size_bits > 0)
+                ? (static_cast<double>(comp.encoded_payload_bits) /
+                   static_cast<double>(comp.original_size_bits)) * 100.0
+                : 0.0;
+
+        QString report;
+        report += "=== Mini Huffman Compressor — Full Output Report ===\n\n";
+        report += "1. Original Input Text:\n" + session_->originalText() + "\n\n";
+        report += "2. Character Frequency Table & 3. Constructed Huffman Codes:\n";
+        for (size_t i = 0; i < comp.code_table_len; ++i) {
+            const auto& e = comp.code_table[i];
+            char labelBuf[64];
+            huff_format_byte_label(e.symbol, labelBuf, sizeof(labelBuf));
+            report += QString("  %1  | freq=%2 | code=%3 (%4 bits)\n")
+                          .arg(QString::fromUtf8(labelBuf), -18)
+                          .arg(e.frequency, -5)
+                          .arg(QString::fromUtf8(e.code))
+                          .arg(e.code_length);
+        }
+        report += "\n4. Encoded Binary String:\n";
+        report += (comp.bitstring ? QString::fromUtf8(comp.bitstring) : QString()) + "\n\n";
+        report += "5. Decoded Text:\n" + session_->decodedText() + "\n\n";
+        report += QString("6. Original Data Size:   %1 bits\n").arg(comp.original_size_bits);
+        report += QString("7. Compressed Data Size: %1 bits\n").arg(comp.encoded_payload_bits);
+        report += QString("8. Compression Ratio:    %1% of original (%2% saved, %3 : 1)\n")
+                      .arg(pctOfOrig, 0, 'f', 2)
+                      .arg(comp.percentage_saved, 0, 'f', 2)
+                      .arg(comp.compression_ratio, 0, 'f', 2);
+
+        QApplication::clipboard()->setText(report);
+        copyReportBtn_->setText("Copied!");
+        QTimer::singleShot(1500, this, [this]() {
+            if (copyReportBtn_) copyReportBtn_->setText("Copy Full Report");
+        });
+    }
+
 private:
     HuffmanSession* session_ = nullptr;
     QLabel* verStatusLbl_ = nullptr;
+    QPushButton* copyReportBtn_ = nullptr;
     QLabel* origBitsVal_ = nullptr;
     QLabel* payloadBitsVal_ = nullptr;
     QLabel* uniqueVal_ = nullptr;
