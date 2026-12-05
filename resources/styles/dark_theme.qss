@@ -26,19 +26,27 @@ QLabel#BrandTitle {
 
 QLabel#BrandSubtitle {
     color: #14B8A6;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
+}
+
+QLabel#NavSectionLabel {
+    color: #64748B;
+    padding: 8px 10px 2px 10px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
 }
 
 QPushButton#NavButton {
     background-color: transparent;
     color: #94A3B8;
     border: 1px solid transparent;
-    border-left: 3px solid transparent;
-    border-radius: 8px;
-    padding: 9px 12px;
+    border-radius: 7px;
+    padding: 8px 11px;
+    min-height: 20px;
     text-align: left;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
 }
 
@@ -48,21 +56,21 @@ QPushButton#NavButton:hover {
 }
 
 QPushButton#NavButton[active="true"] {
-    background-color: #1B233A;
-    color: #F8FAFC;
-    border: 1px solid #2D3A5E;
-    border-left: 3px solid #8B5CF6;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                stop:0 #252044, stop:1 #1A2340);
+    color: #FFFFFF;
+    border: 1px solid #493B7C;
     font-weight: 600;
 }
 
 QWidget#TopHeader {
-    background-color: #0D1220;
+    background-color: #101626;
     border-bottom: 1px solid #23304C;
 }
 
 QLabel#PageTitle {
     color: #F8FAFC;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 700;
 }
 
@@ -72,17 +80,17 @@ QLabel#PageDesc {
 }
 
 QLabel#StatusPill {
-    background-color: #11242B;
+    background-color: #10222A;
     color: #2DD4BF;
-    border: 1px solid #14B8A6;
-    border-radius: 13px;
+    border: 1px solid #1C5C58;
+    border-radius: 12px;
     padding: 5px 13px;
     font-size: 11px;
     font-weight: 600;
 }
 
 QFrame#Card {
-    background-color: #141C2F;
+    background-color: #141B2B;
     border: 1px solid #23304C;
     border-radius: 12px;
 }

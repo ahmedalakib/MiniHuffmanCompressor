@@ -24,10 +24,10 @@ namespace minihuff::ui {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent), session_(new HuffmanSession(this)) {
-    setWindowTitle("Mini Huffman Compressor — Pure C11 Engine & Qt 6 Studio");
+    setWindowTitle("Mini Huffman Compressor - C11 Studio");
     setWindowIcon(QIcon(":/icons/app_icon.png"));
-    resize(1260, 820);
-    setMinimumSize(1020, 680);
+    resize(1320, 860);
+    setMinimumSize(1080, 700);
 
     auto* central = new QWidget(this);
     central->setObjectName("CentralRoot");
@@ -50,10 +50,10 @@ MainWindow::MainWindow(QWidget* parent)
     // Sidebar
     auto* sidebar = new QWidget(central);
     sidebar->setObjectName("Sidebar");
-    sidebar->setFixedWidth(256);
+    sidebar->setFixedWidth(232);
     auto* sideLay = new QVBoxLayout(sidebar);
-    sideLay->setContentsMargins(16, 20, 16, 20);
-    sideLay->setSpacing(6);
+    sideLay->setContentsMargins(14, 18, 14, 18);
+    sideLay->setSpacing(5);
 
     auto* brandRow = new QHBoxLayout();
     brandRow->setSpacing(10);
@@ -65,7 +65,7 @@ MainWindow::MainWindow(QWidget* parent)
     brandTextCol->setSpacing(1);
     auto* brandTitle = new QLabel("Mini Huffman", sidebar);
     brandTitle->setObjectName("BrandTitle");
-    auto* brandSub = new QLabel("C11 Engine • Qt 6 Studio", sidebar);
+    auto* brandSub = new QLabel("Lossless compression studio", sidebar);
     brandSub->setObjectName("BrandSubtitle");
     brandTextCol->addWidget(brandTitle);
     brandTextCol->addWidget(brandSub);
@@ -73,6 +73,13 @@ MainWindow::MainWindow(QWidget* parent)
     brandRow->addLayout(brandTextCol, 1);
     sideLay->addLayout(brandRow);
     sideLay->addSpacing(16);
+
+    auto addSectionLabel = [&](const QString& text) {
+        auto* label = new QLabel(text, sidebar);
+        label->setObjectName("NavSectionLabel");
+        sideLay->addWidget(label);
+        sideLay->addSpacing(2);
+    };
 
     // Pages
     dashboardPage_ = new DashboardPage(session_, this);
@@ -104,14 +111,16 @@ MainWindow::MainWindow(QWidget* parent)
         connect(btn, &QPushButton::clicked, this, [this, idx]() { switchPage(idx); });
     };
 
-    addNav("  Dashboard", "Dashboard", "Overview of compression runs, metrics, and recent activity");
-    addNav("  Text Input", "Text Input", "Enter or load sample UTF-8/ASCII text to compress with the C11 engine");
-    addNav("  Frequency Analysis", "Frequency Analysis", "Inspect unique symbols, byte frequencies, and distribution chart");
-    addNav("  Huffman Tree", "Huffman Tree Visualization", "Step through min-priority queue merges and inspect prefix paths");
-    addNav("  Code Table", "Huffman Code Table", "Examine generated binary codes and select paths to highlight");
-    addNav("  Encoding", "Encoding Breakdown", "Observe how input bytes map to variable-length binary codes");
-    addNav("  Decoding", "Decoding & Validation", "Trace bit-by-bit tree decoding and test invalid bitstream errors");
-    addNav("  Results Comparison", "Results Comparison", "Verify lossless restoration, bit counts, ratio, and header overhead");
+    addSectionLabel("WORKSPACE");
+    addNav("  Dashboard", "Dashboard", "Compression activity and live workspace metrics");
+    addNav("  Text Input", "Text Input", "Enter or load UTF-8/ASCII text for the C11 engine");
+    addNav("  Frequency Analysis", "Frequency Analysis", "Inspect symbol distribution and probability");
+    addSectionLabel("ANALYSIS");
+    addNav("  Huffman Tree", "Huffman Tree Visualization", "Step through heap merges and prefix paths");
+    addNav("  Code Table", "Huffman Code Table", "Review generated codes and symbol mappings");
+    addNav("  Encoding", "Encoding Breakdown", "Trace input bytes through variable-length codes");
+    addNav("  Decoding", "Decoding & Validation", "Test bitstreams and inspect root-to-leaf traces");
+    addNav("  Results Comparison", "Results Comparison", "Verify byte-for-byte output and compression savings");
     sideLay->addStretch();
 
     auto* footerNote = new QLabel("Pure C11 Core + CMake", sidebar);
@@ -128,9 +137,9 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* topHeader = new QWidget(rightPane);
     topHeader->setObjectName("TopHeader");
-    topHeader->setFixedHeight(74);
+    topHeader->setFixedHeight(68);
     auto* hdrLay = new QHBoxLayout(topHeader);
-    hdrLay->setContentsMargins(24, 12, 24, 12);
+    hdrLay->setContentsMargins(22, 9, 22, 9);
 
     auto* titleCol = new QVBoxLayout();
     titleCol->setSpacing(2);
@@ -155,10 +164,10 @@ MainWindow::MainWindow(QWidget* parent)
     connect(dashboardPage_, &DashboardPage::navigateToTextInput, this, [this]() { switchPage(1); });
     connect(dashboardPage_, &DashboardPage::navigateToTree, this, [this]() { switchPage(3); });
     connect(textInputPage_, &TextInputPage::compressionSucceeded, this, [this]() {
+        switchPage(2);  // Advance to Frequency Analysis after compression
         statusPill_->setText(
             QString("● Compressed (%1 bits)")
                 .arg(session_->compression().encoded_payload_bits));
-        switchPage(2);  // Advance to Frequency Analysis after compression
     });
     connect(codeTablePage_, &CodeTablePage::navigateToTree, this, [this]() { switchPage(3); });
 
@@ -175,7 +184,15 @@ void MainWindow::switchPage(int index) {
     if (index < 0 || index >= navItems_.size()) return;
     stack_->setCurrentIndex(index);
     pageTitle_->setText(navItems_[index].title);
-    pageDesc_->setText(navItems_[index].description);
+    pageDesc_->setText("Workspace / " + navItems_[index].description);
+
+    if (!session_->hasData()) {
+        statusPill_->setText("● C11 Engine Ready");
+    } else {
+        statusPill_->setText(
+            QString("● Session Ready (%1 bytes)")
+                .arg(session_->cumulativeInputBytes()));
+    }
 
     for (int i = 0; i < navItems_.size(); ++i) {
         auto* btn = navItems_[i].button;
